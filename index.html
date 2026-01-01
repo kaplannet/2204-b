@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toprak Erozyonu Simülatörü - TÜBİTAK 2204-B</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-dark: #2E7D32;
+            --primary-light: #4CAF50;
+            --bg-color: #f0f2f5;
+            --panel-bg: #ffffff;
+            --text-color: #333;
+            --border-radius: 8px;
+            --header-height: 60px;
+            --footer-height: 30px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        header {
+            background-color: var(--primary-dark);
+            color: white;
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 100;
+            box-sizing: border-box;
+        }
+        header h1 { margin: 0; font-size: 1.4rem; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+        header p { margin: 0; font-size: 0.85rem; color: #E8F5E9; opacity: 0.9; }
+
+        /* LAYOUT */
+        .main-container {
+            display: flex;
+            flex: 1;
+            padding: 15px;
+            gap: 15px;
+            height: calc(100vh - var(--header-height) - var(--footer-height));
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 340px;
+            min-width: 340px;
+            background: var(--panel-bg);
+            padding: 15px;
+            border-radius: var(--border-radius);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+
+        .sidebar-title {
+            color: var(--primary-dark);
+            font-size: 1.1rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #eee;
+            margin-bottom: 5px;
+        }
+
+        .param-group {
+            border: 1px solid #eee;
+            border-radius: 6px;
+            overflow: hidden;
+            background: white;
+            flex-shrink: 0;
+        }
+
+        .param-header {
+            padding: 8px 12px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .ph-1 { background-color: #E3F2FD; color: #1565C0; }
+        .ph-2 { background-color: #E8F5E9; color: #2E7D32; }
+        .ph-3 { background-color: #FFF3E0; color: #EF6C00; }
+        .ph-4 { background-color: #F3E5F5; color: #7B1FA2; cursor: pointer; transition: background 0.2s; }
+        .ph-4:hover { background-color: #E1BEE7; }
+
+        .param-body { padding: 12px; background: white; }
+
+        #advancedBody {
+            max-height: 200px;
+            overflow-y: auto;
+            border-top: 1px solid #eee;
+        }
+        #advancedBody::-webkit-scrollbar { width: 6px; }
+        #advancedBody::-webkit-scrollbar-thumb { background-color: #ccc; border-radius: 4px; }
+
+        select, input[type="number"], input[type="text"] {
+            width: 100%; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; font-size: 0.9rem; box-sizing: border-box;
+        }
+
+        input[type="range"] {
+            width: 100%; height: 4px; margin: 10px 0; accent-color: var(--primary-dark); cursor: pointer;
+        }
+
+        .val-display { text-align: right; font-weight: bold; font-size: 0.9rem; color: var(--primary-dark); display: block; }
+        label { display: block; margin-bottom: 4px; font-size: 0.85rem; font-weight: 600; color: #555; }
+
+        /* BUTTONS */
+        .btn-group { margin-top: auto; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+
+        .analyze-btn {
+            background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+            color: white; border: none; padding: 12px; font-size: 1rem; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.1s;
+        }
+        .analyze-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(46, 125, 50, 0.3); }
+
+        .reset-btn {
+            background: linear-gradient(135deg, #EF5350, #D32F2F);
+            color: white; border: none; padding: 10px; font-size: 0.9rem; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.1s;
+        }
+        .reset-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(211, 47, 47, 0.3); }
+
+        /* CONTENT AREA */
+        .content-area {
+            flex: 1; background: var(--panel-bg); border-radius: var(--border-radius); box-shadow: 0 2px 8px rgba(0,0,0,0.05); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e0e0e0;
+        }
+
+        .tabs { display: flex; background: #f8f9fa; border-bottom: 1px solid #ddd; flex-shrink: 0; }
+        .tab-btn {
+            padding: 10px 20px; background: none; border: none; cursor: pointer; font-weight: 600; color: #666; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active { color: var(--primary-dark); border-bottom-color: var(--primary-dark); background: white; }
+
+        .tab-content { padding: 20px; overflow-y: auto; flex: 1; display: none; background-color: #fff; position: relative; }
+        .tab-content.active { display: block; }
+
+        /* RESULT STYLES */
+        .result-box {
+            background: linear-gradient(135deg, #4CAF50, #43A047); color: white; padding: 25px; border-radius: 10px; text-align: center; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+        .result-val { font-size: 2.2rem; font-weight: 800; display: block; margin-bottom: 5px; }
+        .result-risk { font-size: 1.2rem; font-weight: 500; opacity: 0.95; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; display: inline-block; }
+
+        .details-list { display: grid; gap: 10px; max-width: 800px; margin: 0 auto; }
+        .detail-row { display: grid; grid-template-columns: 30px 200px 1fr; align-items: center; padding: 8px 12px; border-bottom: 1px solid #f0f0f0; }
+        .detail-row i { font-size: 1.1rem; color: #757575; }
+        .detail-label { font-weight: 600; color: #424242; }
+
+        .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; height: 100%; min-height: 500px; }
+        .chart-card { background: white; border: 1px solid #eee; border-radius: 8px; padding: 10px; height: 100%; min-height: 250px; position: relative; }
+        .chart-title { text-align: center; font-weight: 700; margin-bottom: 8px; font-size: 0.9rem; color: #555; }
+
+        /* TABLO */
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th { background-color: #f5f5f5; padding: 10px; text-align: left; border-bottom: 2px solid #ddd; color: #444; }
+        td { padding: 10px; border-bottom: 1px solid #eee; color: #555; }
+
+        /* MONTE CARLO CHART CONTAINER */
+        #montecarlo-container { width: 95%; height: 90%; margin: 0 auto; min-height: 400px; }
+
+        .hidden { display: none !important; }
+        .footer { background-color: #37474F; color: white; text-align: center; height: var(--footer-height); line-height: var(--footer-height); font-size: 0.8rem; flex-shrink: 0; }
+        .info-tiny { font-size: 0.75rem; color: #888; text-align: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1><i class="bi bi-globe-europe-africa"></i> TOPRAK EROZYONU SİMÜLATÖRÜ</h1>
+    <p>TÜBİTAK 2204-B</p>
+</header>
+
+<div class="main-container">
+    <div class="sidebar">
+        <div class="sidebar-title"><i class="bi bi-sliders"></i> PARAMETRELER</div>
+
+        <div class="param-group">
+            <div class="param-header ph-1"><span>1️⃣ Yağış Koşulları</span><i class="bi bi-cloud-rain"></i></div>
+            <div class="param-body">
+                <select id="rainfallSelect" onchange="toggleManualRainfall()">
+                    <option value="dry">Kurak Yıl (< 600 mm)</option>
+                    <option value="normal" selected>Normal Yıl (600-800 mm)</option>
+                    <option value="wet">Yağışlı Yıl (> 800 mm)</option>
+                    <option value="manual">Manuel Giriş</option>
+                </select>
+                <div id="manualRainfallContainer" class="hidden" style="margin-top:8px;">
+                    <label>Yıllık Yağış (mm):</label>
+                    <input type="number" id="manualRainfallInput" value="700">
+                </div>
+            </div>
+        </div>
+
+        <div class="param-group">
+            <div class="param-header ph-2"><span>2️⃣ Arazi Eğimi</span><i class="bi bi-graph-up-arrow"></i></div>
+            <div class="param-body">
+                <div style="display:flex; justify-content:space-between;">
+                    <label>Eğim Açısı:</label>
+                    <span class="val-display"><span id="slopeVal">14.5</span>°</span>
+                </div>
+                <input type="range" id="slopeRange" min="0" max="45" step="0.5" value="14.5" 
+                       oninput="document.getElementById('slopeVal').innerText = this.value">
+            </div>
+        </div>
+
+        <div class="param-group">
+            <div class="param-header ph-3"><span>3️⃣ Bitki Örtüsü</span><i class="bi bi-tree"></i></div>
+            <div class="param-body">
+                <select id="vegSelect">
+                    <option value="1.00">Çıplak Toprak (C=1.0)</option>
+                    <option value="0.45">Seyrek Örtü / Nadas</option>
+                    <option value="0.25">Orta Örtü / Mera</option>
+                    <option value="0.12">Yoğun Örtü / Çim</option>
+                    <option value="0.08" selected>Fındık Bahçesi</option>
+                    <option value="0.03">Orman (Sık Ağaçlık)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="param-group">
+            <div class="param-header ph-4" onclick="toggleAdvanced()">
+                <span>⚙️ Gelişmiş (Tıkla)</span><i class="bi bi-chevron-down"></i>
+            </div>
+            <div class="param-body hidden" id="advancedBody">
+                <label>📏 Eğim Uzunluğu (m):</label>
+                <input type="number" id="slopeLengthInput" value="22.13" style="margin-bottom:8px;">
+                <label>🌍 K Faktörü (Toprak):</label>
+                <input type="number" id="kInput" value="0.028" style="margin-bottom:8px;">
+                <label>🛡️ P Faktörü (Koruma):</label>
+                <select id="pInput">
+                    <option value="1.0" selected>Yok (P=1.0)</option>
+                    <option value="0.5">Kontür Sürümü (P=0.5)</option>
+                    <option value="0.15">Teraslama (P=0.15)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button class="analyze-btn" onclick="runAnalysis()"><i class="bi bi-rocket-takeoff"></i> ANALİZİ BAŞLAT</button>
+            <button class="reset-btn" onclick="resetApp()"><i class="bi bi-arrow-counterclockwise"></i> SIFIRLA</button>
+        </div>
+
+        <div class="info-tiny">
+            <div>Ref Yağış: <span id="displayRainfall">700</span> mm | Uzunluk: <span id="displaySlopeLength">22.13</span> m</div>
+        </div>
+    </div>
+
+    <div class="content-area">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('summary')"><i class="bi bi-card-text"></i> Özet</button>
+            <button class="tab-btn" onclick="showTab('graphs')"><i class="bi bi-graph-up"></i> Grafikler</button>
+            <button class="tab-btn" onclick="showTab('montecarlo')"><i class="bi bi-dice-5"></i> Monte Carlo Simülasyonu</button>
+            <button class="tab-btn" onclick="showTab('scenarios')"><i class="bi bi-table"></i> Senaryolar</button>
+        </div>
+
+        <div id="summary" class="tab-content active">
+            <div id="initialMsg" style="text-align:center; margin-top:100px; color:#999;">
+                <i class="bi bi-clipboard-data" style="font-size:3rem; opacity:0.5;"></i>
+                <h2>Analiz bekleniyor...</h2>
+                <p>Soldan parametreleri seçip başlatın.</p>
+            </div>
+
+            <div id="resultContainer" class="hidden">
+                <div class="result-box" id="resultBoxHeader">
+                    <span class="result-val"><span id="resErosion">0.00</span> ton/ha</span>
+                    <span class="result-risk" id="resRisk">RİSK</span>
+                </div>
+                <div class="details-list">
+                    <div class="detail-row"><i class="bi bi-droplet-fill"></i><span class="detail-label">Yağış</span><span class="detail-val" id="detRain">-</span></div>
+                    <div class="detail-row"><i class="bi bi-triangle-half"></i><span class="detail-label">Eğim</span><span class="detail-val" id="detSlope">-</span></div>
+                    <div class="detail-row"><i class="bi bi-tree-fill"></i><span class="detail-label">Bitki Örtüsü</span><span class="detail-val" id="detVeg">-</span></div>
+                    <div class="detail-row"><i class="bi bi-ruler"></i><span class="detail-label">Eğim Uzunluğu</span><span class="detail-val" id="detLen">-</span></div>
+                    <div class="detail-row"><i class="bi bi-bar-chart-line-fill"></i><span class="detail-label">Monte Carlo Ortalama</span><span class="detail-val" id="detMean">-</span></div>
+                    <div class="detail-row"><i class="bi bi-activity"></i><span class="detail-label">Std. Sapma</span><span class="detail-val" id="detStd">-</span></div>
+                    <div class="detail-row"><i class="bi bi-distribute-horizontal"></i><span class="detail-label">%95 Güven Aralığı</span><span class="detail-val" id="detCI">-</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="graphs" class="tab-content">
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <div class="chart-title">Eğim Değişirse Ne Olur?</div>
+                    <div style="height: calc(100% - 20px); width: 100%;"><canvas id="slopeChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-title">Bitki Örtüsü Değişirse Ne Olur?</div>
+                    <div style="height: calc(100% - 20px); width: 100%;"><canvas id="vegChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-title">Yağış Miktarı Değişirse Ne Olur?</div>
+                    <div style="height: calc(100% - 20px); width: 100%;"><canvas id="rainChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-title">Risk Sınırları</div>
+                    <div style="height: calc(100% - 20px); width: 100%;"><canvas id="riskChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="montecarlo" class="tab-content">
+            <div id="montecarlo-container">
+                <canvas id="mcChart"></canvas>
+            </div>
+        </div>
+
+        <div id="scenarios" class="tab-content">
+            <div style="overflow-x: auto;">
+                <table id="scenarioTable">
+                    <thead><tr><th>Senaryo</th><th>Eğim</th><th>Bitki Örtüsü</th><th>C</th><th>P</th><th>Erozyon</th><th>Risk</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="footer">© 2026 TÜBİTAK 2204-B | Sürüm 9.0 (Linear Scale Fix)</div>
+
+<script>
+    let myCharts = {}; 
+
+    // --- RUSLE FİZİK MOTORU ---
+    function calculateLS(slopeDeg, length) {
+        const theta = slopeDeg * (Math.PI / 180); 
+        const m = 0.5; 
+        const L = Math.pow((length / 22.13), m);
+        let S;
+        if (Math.tan(theta) < 0.09) {
+            S = 10.8 * Math.sin(theta) + 0.03;
+        } else {
+            S = 16.8 * Math.sin(theta) - 0.50;
+        }
+        return L * S;
+    }
+
+    function calculateErosion(R, K, slope, C, P, length) {
+        const LS = calculateLS(slope, length);
+        const A = R * K * LS * C * P;
+        return { A: A, LS: LS };
+    }
+
+    // Box-Muller
+    function randomNormal(mean, std) {
+        let u=0, v=0;
+        while(u===0) u=Math.random(); 
+        while(v===0) v=Math.random();
+        const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+        return z * std + mean;
+    }
+
+    // --- UI YÖNETİMİ ---
+    function toggleManualRainfall() {
+        document.getElementById('manualRainfallContainer').classList.toggle('hidden', document.getElementById('rainfallSelect').value !== 'manual');
+    }
+    function toggleAdvanced() {
+        document.getElementById('advancedBody').classList.toggle('hidden');
+    }
+    
+    function showTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        
+        const btns = document.querySelectorAll('.tab-btn');
+        const map = {'summary':0, 'graphs':1, 'montecarlo':2, 'scenarios':3};
+        btns[map[tabId]].classList.add('active');
+        
+        if(tabId === 'graphs' || tabId === 'montecarlo') {
+            setTimeout(() => { Object.values(myCharts).forEach(c => c.resize()); }, 10);
+        }
+    }
+
+    function getRiskInfo(val) {
+        if(val < 2) return { t: "ÇOK DÜŞÜK", c: "#4CAF50" };
+        if(val < 6) return { t: "DÜŞÜK", c: "#8BC34A" };
+        if(val < 12) return { t: "ORTA", c: "#FFC107" };
+        if(val < 30) return { t: "YÜKSEK", c: "#FF9800" };
+        if(val < 60) return { t: "ÇOK YÜKSEK", c: "#F44336" };
+        return { t: "KRİTİK", c: "#B71C1C" };
+    }
+
+    function resetApp() {
+        document.getElementById('rainfallSelect').value = 'normal';
+        toggleManualRainfall();
+        document.getElementById('slopeRange').value = 14.5;
+        document.getElementById('slopeVal').innerText = '14.5';
+        document.getElementById('vegSelect').value = '0.08';
+        document.getElementById('slopeLengthInput').value = 22.13;
+        document.getElementById('kInput').value = 0.028;
+        document.getElementById('pInput').value = '1.0';
+        
+        document.getElementById('resultContainer').classList.add('hidden');
+        document.getElementById('initialMsg').style.display = 'block';
+        showTab('summary');
+        
+        Object.values(myCharts).forEach(c => c.destroy());
+        myCharts = {};
+    }
+
+    // --- ANA ANALİZ ---
+    function runAnalysis() {
+        document.getElementById('initialMsg').style.display = 'none';
+        document.getElementById('resultContainer').classList.remove('hidden');
+
+        // Girdiler
+        let R = 650, rain_mm = 700;
+        const rt = document.getElementById('rainfallSelect').value;
+        if(rt==='dry'){R=450; rain_mm=550;} else if(rt==='wet'){R=850; rain_mm=900;} 
+        else if(rt==='manual'){rain_mm=parseFloat(document.getElementById('manualRainfallInput').value); R=rain_mm*0.93;}
+
+        const slope = parseFloat(document.getElementById('slopeRange').value);
+        const C = parseFloat(document.getElementById('vegSelect').value);
+        const vegName = document.getElementById('vegSelect').options[document.getElementById('vegSelect').selectedIndex].text;
+        const length = parseFloat(document.getElementById('slopeLengthInput').value);
+        const K = parseFloat(document.getElementById('kInput').value);
+        const P = parseFloat(document.getElementById('pInput').value);
+
+        document.getElementById('displayRainfall').innerText = rain_mm;
+        document.getElementById('displaySlopeLength').innerText = length;
+
+        // Deterministik Sonuç
+        const res = calculateErosion(R, K, slope, C, P, length);
+        const risk = getRiskInfo(res.A);
+
+        // Özet Tablosu Doldurma
+        document.getElementById('resErosion').innerText = res.A.toFixed(2);
+        document.getElementById('resRisk').innerText = risk.t;
+        document.getElementById('resultBoxHeader').style.background = `linear-gradient(135deg, ${risk.c}, #444)`;
+        
+        document.getElementById('detRain').innerText = `${rain_mm} mm/yıl (R=${R.toFixed(0)})`;
+        document.getElementById('detSlope').innerText = `${slope}° (LS=${res.LS.toFixed(2)})`;
+        document.getElementById('detVeg').innerText = `${vegName} (C=${C})`;
+        document.getElementById('detLen').innerText = `${length} m`;
+
+        // Monte Carlo
+        const iter = 5000, mcVals = []; let sum=0;
+        for(let i=0; i<iter; i++){
+            let r_s = Math.max(50, randomNormal(R, R*0.13));
+            let k_s = Math.max(0.005, randomNormal(K, K*0.14));
+            let c_s = Math.min(1, Math.max(0.001, randomNormal(C, C*0.10))); 
+            
+            let val = Math.max(0, calculateErosion(r_s, k_s, slope, c_s, P, length).A);
+            mcVals.push(val); sum+=val;
+        }
+        mcVals.sort((a,b)=>a-b);
+        const mean = sum/iter;
+        const variance = mcVals.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) / iter;
+        const std = Math.sqrt(variance);
+        
+        const ciLower = mcVals[Math.floor(iter*0.025)];
+        const ciUpper = mcVals[Math.floor(iter*0.975)];
+        
+        document.getElementById('detMean').innerText = `${mean.toFixed(2)} ton/ha/yıl`;
+        document.getElementById('detStd').innerText = std.toFixed(2);
+        document.getElementById('detCI').innerText = `[${ciLower.toFixed(2)}, ${ciUpper.toFixed(2)}]`;
+
+        updateCharts(R, K, slope, C, P, length, res.A, mcVals, mean, std, ciLower, ciUpper);
+        updateScenarios(R, K, slope, C, P, length, res.A, vegName, risk);
+    }
+
+    // --- GRAFİKLER ---
+    function updateCharts(R, K, slope, C, P, length, currentErosion, mcData, mean, std, ciLow, ciHigh) {
+        
+        // 1-3. Çizgi Grafikler
+        const sData = []; for(let s=0; s<=45; s+=1) sData.push({x: s, y: calculateErosion(R, K, s, C, P, length).A});
+        renderLineChart('slopeChart', sData, 'Arazi Eğimi (°)', slope, '#2E7D32');
+
+        const cLabels = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
+        const cData = cLabels.map(v => ({x: v, y: calculateErosion(R, K, slope, v, P, length).A}));
+        renderLineChart('vegChart', cData, 'Bitki Faktörü (C)', C, '#2E7D32');
+
+        const rData = []; for(let r=R*0.5; r<=R*1.5; r+=R*0.1) rData.push({x: Math.round(r), y: calculateErosion(r, K, slope, C, P, length).A});
+        renderLineChart('rainChart', rData, 'Yağış Faktörü (R)', R, '#D32F2F');
+
+        // 4. Risk
+        renderRiskChart('riskChart', currentErosion);
+
+        // 5. Monte Carlo (DÜZELTİLMİŞ DOĞRUSAL EKSEN)
+        renderCorrectedMonteCarlo(mcData, mean, std, ciLow, ciHigh);
+    }
+
+    function renderLineChart(id, data, xLabel, currentVal, color) {
+        const ctx = document.getElementById(id).getContext('2d');
+        if(myCharts[id]) myCharts[id].destroy();
+        myCharts[id] = new Chart(ctx, {
+            type: 'line',
+            data: { datasets: [{ label: 'Erozyon', data: data, borderColor: color, backgroundColor: color, tension: 0.3, pointRadius: 0, borderWidth: 2 }] },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, annotation: { annotations: { line1: { type: 'line', scaleID: 'x', value: currentVal, borderColor: 'red', borderWidth: 2, borderDash: [5,5], label: { display: true, content: 'Seçilen', position: 'start', backgroundColor: 'rgba(255,0,0,0.7)', color:'white', font:{size:10} } } } } },
+                scales: { x: { type: 'linear', title: {display:true, text:xLabel, font:{weight:'bold'}}, grid:{color:'#f0f0f0'}, min: data[0].x, max: data[data.length-1].x }, y: { title: {display:true, text:'Erozyon (ton/ha)', font:{weight:'bold'}}, grid:{color:'#f0f0f0'}, beginAtZero: true } }
+            }
+        });
+    }
+
+    function renderRiskChart(id, val) {
+        const ctx = document.getElementById(id).getContext('2d');
+        if(myCharts[id]) myCharts[id].destroy();
+        const labels = ['Çok Düşük', 'Düşük', 'Orta', 'Yüksek', 'Çok Yüksek', 'Kritik'];
+        const thresholds = [2, 6, 12, 30, 60, 150];
+        const colors = ['#4CAF50', '#8BC34A', '#FFC107', '#FF9800', '#F44336', '#B71C1C'];
+        myCharts[id] = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: labels, datasets: [{ data: thresholds, backgroundColor: colors }] },
+            options: {
+                indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                plugins: { legend: {display:false}, annotation: { annotations: { line1: { type: 'line', xMin: val, xMax: val, borderColor: 'blue', borderWidth: 3 } } } },
+                scales: { x: {grid:{color:'#f0f0f0'}, title:{display:true, text:'Sınır Değerler'}, beginAtZero:true}, y: {grid:{color:'#f0f0f0'}} }
+            }
+        });
+    }
+
+    // --- MONTE CARLO (LINEAR SCALE FIX) ---
+    function renderCorrectedMonteCarlo(data, mean, std, ciLow, ciHigh) {
+        const ctx = document.getElementById('mcChart').getContext('2d');
+        if(myCharts['mcChart']) myCharts['mcChart'].destroy();
+
+        // 1. Histogram Verisi Hazırla
+        const binCount = 40;
+        const min = data[0];
+        const max = data[data.length-1];
+        const width = max - min;
+        const step = width / binCount;
+        
+        const histogramPoints = [];
+        const bins = new Array(binCount).fill(0);
+        
+        // Veriyi kutulara ayır
+        data.forEach(val => {
+            let idx = Math.floor((val - min) / step);
+            if(idx >= binCount) idx = binCount - 1;
+            bins[idx]++;
+        });
+
+        // Histogramı {x, y} formatına çevir (Linear Eksen İçin)
+        for(let i=0; i<binCount; i++) {
+            const center = min + (i * step) + (step / 2);
+            const density = bins[i] / (data.length * step); // Normalize et
+            histogramPoints.push({x: center, y: density});
+        }
+
+        // 2. Normal Dağılım Eğrisi Hazırla (Yüksek Çözünürlüklü)
+        const curvePoints = [];
+        for(let x = min; x <= max; x += step/4) { // Daha sık noktalarla pürüzsüz çizgi
+            const y = (1 / (std * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((x - mean) / std, 2));
+            curvePoints.push({x: x, y: y});
+        }
+
+        myCharts['mcChart'] = new Chart(ctx, {
+            type: 'scatter', // Temel tip scatter (noktasal), ama bar ve line olarak çizeceğiz
+            data: {
+                datasets: [
+                    {
+                        type: 'bar',
+                        label: 'Simülasyon Olasılığı',
+                        data: histogramPoints,
+                        backgroundColor: '#ADD8E6',
+                        borderColor: 'black',
+                        borderWidth: 1,
+                        barPercentage: 1.0, 
+                        categoryPercentage: 1.0,
+                        order: 2
+                    },
+                    {
+                        type: 'line',
+                        label: 'Normal Dağılım',
+                        data: curvePoints,
+                        borderColor: 'red',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        tension: 0.4,
+                        showLine: true,
+                        order: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                    title: { display: true, text: 'Monte Carlo Olasılık Yoğunluk Dağılımı', font: {size:16} },
+                    legend: { display: true, labels: { filter: item => item.text === 'Normal Dağılım' } },
+                    tooltip: { mode: 'index', intersect: false },
+                    annotation: {
+                        annotations: {
+                            meanLine: {
+                                type: 'line', scaleID: 'x', value: mean, borderColor: 'green', borderWidth: 2, borderDash: [6,6],
+                                label: { display: true, content: 'Ortalama', position: 'start', backgroundColor: 'rgba(0,128,0,0.8)', color:'white', font:{size:10} }
+                            },
+                            ci1: { type: 'line', scaleID: 'x', value: ciLow, borderColor: 'orange', borderWidth: 2, borderDash: [4,4] },
+                            ci2: { type: 'line', scaleID: 'x', value: ciHigh, borderColor: 'orange', borderWidth: 2, borderDash: [4,4] }
+                        }
+                    }
+                },
+                scales: {
+                    x: { 
+                        type: 'linear', // KİLİT NOKTA: X Eksenini Doğrusal Yap
+                        title: { display: true, text: 'Toprak Kaybı (ton/ha/yıl)', font: {weight:'bold'} },
+                        offset: false // Bar'ların tam sayı üzerine oturması için
+                    },
+                    y: { 
+                        title: { display: true, text: 'Olasılık Yoğunluğu', font: {weight:'bold'} },
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    function updateScenarios(R, K, slope, C, P, length, curEro, vegName, curRisk) {
+        const tbody = document.querySelector('#scenarioTable tbody'); tbody.innerHTML = '';
+        const list = [
+            {n: "🔵 Mevcut Durum", e: curEro, r: curRisk.t, c: C, p: P, v: vegName},
+            {n: "🟢 Teraslama", p: 0.15, c: C, v: vegName},
+            {n: "🟢 Kontür Sürümü", p: 0.60, c: C, v: vegName},
+            {n: "🟢 Şerit Vari Ekim", p: 0.35, c: C, v: vegName},
+            {n: "🟢 Sık Ormanlaştırma", p: 1.0, c: 0.03, v: "Orman"},
+            {n: "🟢 Yoğun Mera/Çim", p: 1.0, c: 0.12, v: "Yoğun Çim"},
+            {n: "🟡 Malçlama Uygulaması", p: 1.0, c: 0.14, v: "Malçlı Örtü"},
+            {n: "🟡 Kapama Meyve Bahçesi", p: 1.0, c: 0.10, v: "Bahçe (Örtülü)"},
+            {n: "🔴 Nadasa Bırakma", p: 1.0, c: 0.50, v: "Seyrek/Nadas"},
+            {n: "🔴 Tamamen Çıplak Toprak", p: 1.0, c: 1.00, v: "Çıplak Toprak"}
+        ];
+        list.forEach((s, i) => {
+            let ero = i===0 ? s.e : calculateErosion(R, K, slope, s.c, s.p, length).A;
+            let rsk = getRiskInfo(ero);
+            tbody.innerHTML += `<tr><td style="font-weight:bold; font-size:0.85rem;">${s.n}</td><td>${slope}°</td><td>${s.v}</td><td>${s.c}</td><td>${s.p}</td><td>${ero.toFixed(2)}</td><td><span style="background:${rsk.c};color:white;padding:2px 6px;border-radius:4px;font-size:0.75rem">${rsk.t}</span></td></tr>`;
+        });
+    }
+</script>
+</body>
+</html>
